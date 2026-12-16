@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidEntitiesMap(entities) {
+      return entities is map
+        && entities.keys().hasAll(['names', 'organizations', 'locations', 'dates'])
+        && entities.keys().hasOnly(['names', 'organizations', 'locations', 'dates'])
+        && entities.names is list && entities.names.size() <= 20
+        && (entities.names.size() == 0 || entities.names[0] is string)
+        && entities.organizations is list && entities.organizations.size() <= 20
+        && (entities.organizations.size() == 0 || entities.organizations[0] is string)
+        && entities.locations is list && entities.locations.size() <= 20
+        && (entities.locations.size() == 0 || entities.locations[0] is string)
+        && entities.dates is list && entities.dates.size() <= 20
+        && (entities.dates.size() == 0 || entities.dates[0] is string);
+    }
+
+    function isValidImageFindings(findings) {
+      return findings is map
+        && findings.keys().hasAll([
+          'ocrText',
+          'subjectAndContext',
+          'visualConsistencyNotes',
+          'manipulationIndicators',
+          'technicalVerificationNote'
+        ])
+        && findings.keys().hasOnly([
+          'ocrText',
+          'subjectAndContext',
+          'visualConsistencyNotes',
+          'manipulationIndicators',
+          'technicalVerificationNote'
+        ])
+        && findings.ocrText is string && findings.ocrText.size() <= 4000
+        && findings.subjectAndContext is string && findings.subjectAndContext.size() <= 4000
+        && findings.visualConsistencyNotes is string && findings.visualConsistencyNotes.size() <= 4000
+        && findings.manipulationIndicators is string && findings.manipulationIndicators.size() <= 4000
+        && findings.technicalVerificationNote is string && findings.technicalVerificationNote.size() <= 2000;
+    }
+
+    function isValidVerificationReport(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'inputType',
+          'submittedInput',
+          'verdict',
+          'confidenceLevel',
+          'confidencePercentage',
+          'summaryExplanation',
+          'contextSummary',
+          'extractedClaims',
+          'entities',
+          'supportingEvidence',
+          'contradictingEvidence',
+          'missingEvidence',
+          'sources',
+          'verifiedAt',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'inputType',
+          'submittedInput',
+          'sourceUrl',
+          'imageMimeType',
+          'verdict',
+          'confidenceLevel',
+          'confidencePercentage',
+          'summaryExplanation',
+          'contextSummary',
+          'extractedClaims',
+          'entities',
+          'supportingEvidence',
+          'contradictingEvidence',
+          'missingEvidence',
+          'sources',
+          'imageFindings',
+          'verifiedAt',
+          'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.inputType in ['text', 'url', 'image']
+        && data.submittedInput is string
+        && data.submittedInput.size() >= 1
+        && data.submittedInput.size() <= 8000
+        && (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 2000))
+        && (!('imageMimeType' in data) || (data.imageMimeType is string && data.imageMimeType.size() <= 64))
+        && data.verdict in ['TRUE', 'FALSE', 'MISLEADING', 'UNVERIFIED']
+        && data.confidenceLevel in ['High', 'Moderate', 'Low']
+        && data.confidencePercentage is number
+        && data.confidencePercentage >= 0
+        && data.confidencePercentage <= 100
+        && data.summaryExplanation is string && data.summaryExplanation.size() <= 8000
+        && data.contextSummary is string && data.contextSummary.size() <= 4000
+        && data.extractedClaims is list && data.extractedClaims.size() <= 20
+        && (data.extractedClaims.size() == 0 || data.extractedClaims[0] is string)
+        && isValidEntitiesMap(data.entities)
+        && data.supportingEvidence is list && data.supportingEvidence.size() <= 20
+        && (data.supportingEvidence.size() == 0 || data.supportingEvidence[0] is map)
+        && data.contradictingEvidence is list && data.contradictingEvidence.size() <= 20
+        && (data.contradictingEvidence.size() == 0 || data.contradictingEvidence[0] is map)
+        && data.missingEvidence is list && data.missingEvidence.size() <= 20
+        && (data.missingEvidence.size() == 0 || data.missingEvidence[0] is string)
+        && data.sources is list && data.sources.size() <= 25
+        && (data.sources.size() == 0 || data.sources[0] is map)
+        && (!('imageFindings' in data) || isValidImageFindings(data.imageFindings))
+        && data.verifiedAt is string && data.verifiedAt.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    match /verifications/{verificationId} {
+      allow get: if isSignedIn() && isValidId(verificationId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(verificationId)
+        && isValidVerificationReport(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser()
+        && isValidId(verificationId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

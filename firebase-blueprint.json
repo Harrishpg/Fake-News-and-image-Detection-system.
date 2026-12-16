@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "VerificationReport": {
+      "title": "VerificationReport",
+      "description": "Immutable AI-assisted fact-verification report with extracted claims, grounded evidence, sources, and optional image analysis findings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who requested the verification.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inputType": {
+          "type": "string",
+          "enum": ["text", "url", "image"],
+          "description": "Submission mode used for verification."
+        },
+        "submittedInput": {
+          "type": "string",
+          "description": "Original submitted claim text, article URL, or uploaded image filename.",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "sourceUrl": {
+          "type": "string",
+          "description": "Normalized URL if inputType is url.",
+          "maxLength": 2000
+        },
+        "imageMimeType": {
+          "type": "string",
+          "description": "IANA MIME type if inputType is image.",
+          "maxLength": 64
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["TRUE", "FALSE", "MISLEADING", "UNVERIFIED"],
+          "description": "Final evidence-based classification verdict."
+        },
+        "confidenceLevel": {
+          "type": "string",
+          "enum": ["High", "Moderate", "Low"],
+          "description": "Qualitative confidence level based on source corroboration."
+        },
+        "confidencePercentage": {
+          "type": "number",
+          "description": "Numeric confidence estimate from 0 to 100."
+        },
+        "summaryExplanation": {
+          "type": "string",
+          "description": "Reasoned explanation comparing claims against retrieved evidence.",
+          "maxLength": 8000
+        },
+        "contextSummary": {
+          "type": "string",
+          "description": "Relevant event, timeline, and contextual assessment.",
+          "maxLength": 4000
+        },
+        "extractedClaims": {
+          "type": "array",
+          "description": "Key factual claims extracted from the submitted material."
+        },
+        "entities": {
+          "type": "object",
+          "description": "Named entities extracted from the submission (names, organizations, locations, dates)."
+        },
+        "supportingEvidence": {
+          "type": "array",
+          "description": "Evidence items supporting the claim."
+        },
+        "contradictingEvidence": {
+          "type": "array",
+          "description": "Evidence items contradicting or contextualizing the claim."
+        },
+        "missingEvidence": {
+          "type": "array",
+          "description": "Gaps or missing verification evidence."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Retrieved credible external sources with titles, clickable URLs, and publication dates."
+        },
+        "imageFindings": {
+          "type": "object",
+          "description": "Multimodal image analysis findings when inputType is image."
+        },
+        "verifiedAt": {
+          "type": "string",
+          "description": "ISO-8601 verification timestamp.",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "inputType",
+        "submittedInput",
+        "verdict",
+        "confidenceLevel",
+        "confidencePercentage",
+        "summaryExplanation",
+        "contextSummary",
+        "extractedClaims",
+        "entities",
+        "supportingEvidence",
+        "contradictingEvidence",
+        "missingEvidence",
+        "sources",
+        "verifiedAt",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/verifications/{verificationId}": {
+      "schema": {
+        "$ref": "#/entities/VerificationReport"
+      },
+      "description": "Stores saved fact-verification reports owned by authenticated users."
+    }
+  }
+}

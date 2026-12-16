@@ -1,0 +1,8 @@
+{
+  "name": "TruthLens AI",
+  "description": "AI-powered fact verification that investigates news, claims and images using evidence from reliable sources.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
